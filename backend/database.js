@@ -100,7 +100,8 @@ async function initialize() {
     ['valor_cobrar', 'DOUBLE PRECISION'], ['forma_pagamento', "TEXT DEFAULT ''"],
     ['troco_para', 'DOUBLE PRECISION'], ['quantidade_marmitas', 'INTEGER DEFAULT 1'],
     ['marmitas_json', "TEXT DEFAULT '[]'"], ['cpf_vivendas', "TEXT DEFAULT ''"],
-    ['codigo_rastreio', 'TEXT'], ['chave_idempotencia', 'TEXT'], ['pronto_em', 'TIMESTAMP']
+    ['codigo_rastreio', 'TEXT'], ['chave_idempotencia', 'TEXT'],
+    ['em_preparo_em', 'TIMESTAMP'], ['pronto_em', 'TIMESTAMP']
   ]
 
   for (const [nome, definicao] of colunasPedidos) {
@@ -108,6 +109,9 @@ async function initialize() {
   }
 
   await pool.query(`
+    UPDATE pedidos
+    SET em_preparo_em = criado_em
+    WHERE status IN ('aprovado', 'em_preparo') AND em_preparo_em IS NULL;
     UPDATE pedidos
     SET pronto_em = CURRENT_TIMESTAMP
     WHERE status = 'pronto' AND pronto_em IS NULL;

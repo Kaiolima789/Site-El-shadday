@@ -13,14 +13,29 @@ import { API_URL } from './config'
 import { atualizarPedidoSalvo, listarPedidosSalvos } from './pedidosCliente'
 
 const DUAS_HORAS_MS = 2 * 60 * 60 * 1000
+const OITO_HORAS_MS = 8 * 60 * 60 * 1000
+
+function criarDataBanco(valor) {
+  if (!valor) return null
+  const texto = String(valor)
+  return new Date(`${texto.replace(' ', 'T')}${/[zZ]|[+-]\d\d:\d\d$/.test(texto) ? '' : 'Z'}`)
+}
 
 function pedidoAindaVisivelNaHome(pedido, agora) {
-  if (pedido.status !== 'pronto') return true
-  if (!pedido.pronto_em) return true
-  const valor = String(pedido.pronto_em)
-  const dataPronto = new Date(`${valor.replace(' ', 'T')}${/[zZ]|[+-]\d\d:\d\d$/.test(valor) ? '' : 'Z'}`)
-  if (Number.isNaN(dataPronto.getTime())) return true
-  return agora - dataPronto.getTime() < DUAS_HORAS_MS
+  if (pedido.status === 'pronto') {
+    if (!pedido.pronto_em) return true
+    const dataPronto = criarDataBanco(pedido.pronto_em)
+    if (Number.isNaN(dataPronto.getTime())) return true
+    return agora - dataPronto.getTime() < DUAS_HORAS_MS
+  }
+
+  if (pedido.status === 'em_preparo' || pedido.status === 'aprovado') {
+    const dataPreparo = criarDataBanco(pedido.em_preparo_em || pedido.criado_em)
+    if (!dataPreparo || Number.isNaN(dataPreparo.getTime())) return true
+    return agora - dataPreparo.getTime() < OITO_HORAS_MS
+  }
+
+  return true
 }
 
 function agregarMarmitasPedido(marmitas) {

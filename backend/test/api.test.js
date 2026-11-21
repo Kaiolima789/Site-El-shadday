@@ -118,6 +118,8 @@ describe('API PostgreSQL', { skip: !databaseUrl && 'Defina TEST_DATABASE_URL par
     const nomes = colunas.rows.map((coluna) => coluna.column_name)
     assert.ok(nomes.includes('codigo_rastreio'))
     assert.ok(nomes.includes('chave_idempotencia'))
+    assert.ok(nomes.includes('em_preparo_em'))
+    assert.ok(nomes.includes('pronto_em'))
     const pedidoAntigo = await database.query('SELECT nome, codigo_rastreio FROM pedidos WHERE id = 1')
     assert.deepEqual(pedidoAntigo.rows[0], { nome: 'Pedido antigo', codigo_rastreio: null })
   })
@@ -218,7 +220,7 @@ describe('API PostgreSQL', { skip: !databaseUrl && 'Defina TEST_DATABASE_URL par
 
     const rastreio = await chamar(`/pedidos/rastreio/${codigo}`)
     assert.equal(rastreio.status, 200)
-    assert.deepEqual(Object.keys(await rastreio.json()).sort(), ['criado_em', 'id', 'status'])
+    assert.deepEqual(Object.keys(await rastreio.json()).sort(), ['criado_em', 'em_preparo_em', 'id', 'pronto_em', 'status'])
     assert.equal((await chamar(`/pedidos/${id}`)).status, 404)
   })
 
@@ -289,6 +291,6 @@ describe('API PostgreSQL', { skip: !databaseUrl && 'Defina TEST_DATABASE_URL par
     const publico = await chamar(`/pedidos/${pedido.rows[0].id}`)
     const dadosPublicos = await publico.json()
     assert.equal(publico.status, 200)
-    assert.deepEqual(Object.keys(dadosPublicos).sort(), ['criado_em', 'id', 'status'])
+    assert.deepEqual(Object.keys(dadosPublicos).sort(), ['criado_em', 'em_preparo_em', 'id', 'pronto_em', 'status'])
   })
 })

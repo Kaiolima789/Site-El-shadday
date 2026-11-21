@@ -739,7 +739,7 @@ app.get('/pedidos', exigirAdmin, async (req, res) => {
 app.get('/pedidos/rastreio/:codigo', limitarConsultasPublicas, async (req, res) => {
   try {
     const pedido = await db.get(`
-      SELECT id, status, criado_em, pronto_em
+      SELECT id, status, criado_em, em_preparo_em, pronto_em
       FROM pedidos
       WHERE codigo_rastreio = ?
     `, [req.params.codigo])
@@ -756,7 +756,7 @@ app.get('/pedidos/rastreio/:codigo', limitarConsultasPublicas, async (req, res) 
 app.get('/pedidos/:id', limitarConsultasPublicas, async (req, res) => {
   try {
     const pedido = await db.get(`
-      SELECT id, status, criado_em, pronto_em
+      SELECT id, status, criado_em, em_preparo_em, pronto_em
       FROM pedidos
       WHERE id = ? AND codigo_rastreio IS NULL
     `, [req.params.id])
@@ -782,7 +782,7 @@ app.put('/pedidos/:id/aprovar', exigirAdmin, async (req, res) => {
   try {
     const resultado = await db.run(`
       UPDATE pedidos
-      SET status = 'em_preparo'
+      SET status = 'em_preparo', em_preparo_em = CURRENT_TIMESTAMP
       WHERE id = ? AND status = 'aguardando'
     `, [req.params.id])
 
@@ -836,7 +836,7 @@ app.put('/pedidos/:id/preparo', exigirAdmin, async (req, res) => {
   try {
     const resultado = await db.run(`
       UPDATE pedidos
-      SET status = 'em_preparo'
+      SET status = 'em_preparo', em_preparo_em = CURRENT_TIMESTAMP
       WHERE id = ? AND status = 'aprovado'
     `, [req.params.id])
 
