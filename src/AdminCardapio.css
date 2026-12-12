@@ -328,10 +328,6 @@
 }
 
 @media (max-width: 600px) {
-  .admin-header {
-    padding: 0 16px;
-  }
-
   .admin-campos-linha {
     grid-template-columns: 1fr;
     gap: 12px;

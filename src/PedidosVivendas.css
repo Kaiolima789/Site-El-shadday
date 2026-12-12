@@ -53,8 +53,7 @@
   font-family: inherit;
 }
 
-/* ===== ALERTA DE OUTRA DATA ===== */
-.pedidos-alerta-outra-data {
+/* ===== RESUMO DO DIA ===== */
 .pedidos-resumo-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -642,27 +641,6 @@
 
 /* Celular */
 @media (max-width: 720px) {
-  .admin-header {
-    height: auto;
-    padding: 12px 16px;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .admin-header-direita {
-    gap: 10px;
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .admin-api-status {
-    font-size: 10px;
-  }
-
-  .admin-api-status time {
-    display: none;
-  }
-
   .pedidos-resumo-grid {
     grid-template-columns: repeat(2, 1fr);
   }
