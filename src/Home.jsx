@@ -128,7 +128,7 @@ function Home({ irParaPedido, pedidosEmAndamento = [], acompanharPedido }) {
 
                 <span className="home-opcao-texto">
                   <strong>MARMITAS</strong>
-                  <span>Comida caseira feita na hora, pronta para o seu dia.</span>
+                  <span>Escolha seu prato no cardápio do dia e peça em poucos cliques.</span>
                 </span>
               </button>
 
