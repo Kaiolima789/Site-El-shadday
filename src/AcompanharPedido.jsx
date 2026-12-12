@@ -93,7 +93,7 @@ function dispararNotificacaoNativa(titulo, corpo) {
       if (Notification.permission === 'granted') {
         new Notification(titulo, {
           body: corpo,
-          icon: '/favicon.svg'
+          icon: '/icon-192.png'
         })
       }
     }

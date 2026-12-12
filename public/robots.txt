@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://site-el-shadday.vercel.app/sitemap.xml

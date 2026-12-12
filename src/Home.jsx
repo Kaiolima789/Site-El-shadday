@@ -23,33 +23,14 @@ function IconeMarmita({ size = 24 }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z" />
-      <path d="M7 4v3" />
-      <path d="M12 2v5" />
-      <path d="M17 4v3" />
-    </svg>
-  )
-}
-
-function IconeLocal({ size = 24 }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M4 21v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7" />
-      <path d="M2 14h20" />
-      <path d="M12 14v7" />
-      <path d="M7 6v2" />
-      <path d="M17 6v2" />
-      <circle cx="12" cy="7" r="2.5" />
+      {/* Vapor */}
+      <path d="M8 6.5c0-1 1-1.25 1-2.25S8 3 8 2" />
+      <path d="M12 6.5c0-1 1-1.25 1-2.25S12 3 12 2" />
+      <path d="M16 6.5c0-1 1-1.25 1-2.25S16 3 16 2" />
+      {/* Tampa */}
+      <rect x="2.75" y="8.5" width="18.5" height="2.75" rx="1.35" />
+      {/* Pote */}
+      <path d="M4.5 11.25l1.2 7.35a2 2 0 0 0 2 1.65h8.6a2 2 0 0 0 2-1.65l1.2-7.35" />
     </svg>
   )
 }
@@ -168,27 +149,17 @@ function Home({ irParaPedido, pedidosEmAndamento = [], acompanharPedido }) {
                 onClick={irParaPedido}
               >
                 <span className="home-opcao-icone">
-                  <IconeMarmita size={24} />
+                  <IconeMarmita size={30} />
                 </span>
 
                 <span className="home-opcao-texto">
                   <strong>MARMITAS</strong>
                   <span>Comida caseira feita na hora, pronta para o seu dia.</span>
                 </span>
-              </button>
 
-              <button
-                type="button"
-                className="home-opcao"
-                onClick={() => alert('Em breve: pedidos para consumir no local.')}
-              >
-                <span className="home-opcao-icone">
-                  <IconeLocal size={24} />
-                </span>
-
-                <span className="home-opcao-texto">
-                  <strong>NO LOCAL</strong>
-                  <span>O mesmo sabor caseiro, para comer aqui com a gente.</span>
+                <span className="home-opcao-cta">
+                  <span className="home-opcao-cta-texto">Fazer pedido</span>
+                  <ArrowRight size={16} aria-hidden="true" />
                 </span>
               </button>
 
