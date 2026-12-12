@@ -53,8 +53,6 @@
   font-family: inherit;
 }
 
-/* ===== ALERTA DE OUTRA DATA ===== */
-.pedidos-alerta-outra-data {
 .pedidos-resumo-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
