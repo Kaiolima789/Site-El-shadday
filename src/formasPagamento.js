@@ -2,10 +2,10 @@
 // na maquininha ou em dinheiro — ainda não existe pagamento online.
 // A "chave" é o que vai pro servidor/banco; o "label" é o que aparece na tela.
 export const FORMAS_PAGAMENTO = [
-  { chave: 'pix', label: 'Pix (maquininha)', icone: '📱' },
-  { chave: 'debito', label: 'Débito', icone: '💳' },
-  { chave: 'credito', label: 'Crédito', icone: '💳' },
-  { chave: 'dinheiro', label: 'Dinheiro', icone: '💵' }
+  { chave: 'pix', label: 'Pix (maquininha)' },
+  { chave: 'debito', label: 'Débito' },
+  { chave: 'credito', label: 'Crédito' },
+  { chave: 'dinheiro', label: 'Dinheiro' }
 ]
 
 export function rotuloPagamento(chave) {

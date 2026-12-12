@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import './AcompanharPedido.css'
 import { rotuloPagamento } from './formasPagamento'
 import { API_URL } from './config'
@@ -79,7 +79,7 @@ function tocarSomNotificacao() {
         gain2.connect(ctx.destination)
         osc2.start()
         osc2.stop(ctx.currentTime + 0.45)
-      } catch (e) {}
+      } catch {}
     }, 130)
   } catch (e) {
     console.error('Erro ao tocar som:', e)
@@ -139,14 +139,14 @@ function AcompanharPedido({ pedidoId, pedidoInicial, voltar }) {
       if (perm === 'granted') {
         tocarSomNotificacao()
         dispararNotificacaoNativa(
-          '🔔 Notificações ativadas!',
+          'Notificações ativadas!',
           'Você será avisado assim que sua marmita sair para entrega.'
         )
       }
     }
   }
 
-  async function buscarPedido() {
+  const buscarPedido = useCallback(async () => {
     if (buscaEmAndamentoRef.current || document.visibilityState === 'hidden') return
     buscaEmAndamentoRef.current = true
     try {
@@ -169,15 +169,15 @@ function AcompanharPedido({ pedidoId, pedidoInicial, voltar }) {
     } finally {
       buscaEmAndamentoRef.current = false
     }
-  }
+  }, [pedidoId, pedidoReferencia])
 
-  // Polling automático a cada 5 segundos
+  // Polling automático
   useEffect(() => {
     if (!pedidoId) return
     buscarPedido()
     const intervalo = setInterval(buscarPedido, 15000)
     return () => clearInterval(intervalo)
-  }, [pedidoId])
+  }, [buscarPedido, pedidoId])
 
   // Monitora a mudança de status para disparar som e notificação
   useEffect(() => {
@@ -192,24 +192,24 @@ function AcompanharPedido({ pedidoId, pedidoInicial, voltar }) {
       // Dispara a notificação de acordo com o novo status
       if (statusAtual === 'pronto') {
         dispararNotificacaoNativa(
-          '🚀 Seu pedido saiu para entrega!',
+          'Seu pedido saiu para entrega!',
           `Pedido #${pedido.id || pedidoId}: O entregador do El Shadday já está a caminho!`
         )
       } else if (statusAtual === 'em_preparo') {
         dispararNotificacaoNativa(
-          '👨‍🍳 Seu pedido está em preparo!',
+          'Seu pedido está em preparo!',
           `Pedido #${pedido.id || pedidoId}: Nossa cozinha já começou a montar sua marmita.`
         )
       } else if (statusAtual === 'aprovado') {
         dispararNotificacaoNativa(
-          '✓ Pedido confirmado!',
+          'Pedido confirmado!',
           `Pedido #${pedido.id || pedidoId}: O restaurante confirmou o seu pedido.`
         )
       }
     }
 
     statusAnteriorRef.current = statusAtual
-  }, [pedido?.status, pedidoId])
+  }, [pedido?.id, pedido?.status, pedidoId])
 
   function obterIndiceEtapa() {
     if (!pedido) return 1
@@ -333,7 +333,7 @@ function AcompanharPedido({ pedidoId, pedidoInicial, voltar }) {
             {/* DOT STEPPER (LINHA DO TEMPO VERTICAL FIGMA) */}
             <div className="acompanhar-stepper">
               {ETAPAS.map((etapa, idx) => {
-                const conluida = idx < indiceAtual
+                const concluida = idx < indiceAtual
                 const ativa = idx === indiceAtual
 
                 return (
@@ -341,20 +341,20 @@ function AcompanharPedido({ pedidoId, pedidoInicial, voltar }) {
                     <div className="stepper-trilho">
                       <div
                         className={`stepper-dot ${
-                          conluida ? 'dot-concluido' : ativa ? 'dot-ativo' : 'dot-pendente'
+                          concluida ? 'dot-concluido' : ativa ? 'dot-ativo' : 'dot-pendente'
                         }`}
                       >
-                        {conluida && <span className="check-icon">✓</span>}
+                        {concluida && <span className="check-icon">✓</span>}
                       </div>
                       {idx < ETAPAS.length - 1 && (
                         <div
-                          className={`stepper-linha ${conluida ? 'linha-concluida' : ''}`}
+                          className={`stepper-linha ${concluida ? 'linha-concluida' : ''}`}
                         />
                       )}
                     </div>
                     <span
                       className={`stepper-label ${
-                        ativa ? 'label-ativa' : conluida ? 'label-concluida' : 'label-pendente'
+                        ativa ? 'label-ativa' : concluida ? 'label-concluida' : 'label-pendente'
                       }`}
                     >
                       {etapa.label}

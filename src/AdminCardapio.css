@@ -10,129 +10,10 @@
   padding-bottom: 60px;
 }
 
-.admin-header {
-  height: 64px;
-  background: #FFFFFF;
-  border-bottom: 1px solid #EAE4D9;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 32px;
-  box-sizing: border-box;
-}
-
-.admin-header-esquerda h1 {
-  margin: 0;
-  color: #6E2636;
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 14px;
-  letter-spacing: 0.5px;
-  font-weight: 700;
-}
-
-.admin-header-direita {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.admin-status-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.admin-status-toggle input {
-  display: none;
-}
-
-.toggle-switch {
-  width: 36px;
-  height: 20px;
-  background: #2E7D32;
-  border-radius: 20px;
-  position: relative;
-  transition: background 0.2s ease;
-}
-
-.toggle-switch::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 18px;
-  width: 16px;
-  height: 16px;
-  background: #FFFFFF;
-  border-radius: 50%;
-  transition: all 0.2s ease;
-}
-
-.admin-status-toggle input:not(:checked) + .toggle-switch {
-  background: #C4B5A5;
-}
-
-.admin-status-toggle input:not(:checked) + .toggle-switch::after {
-  left: 2px;
-}
-
-.toggle-texto {
-  font-size: 13px;
-  font-weight: 600;
-  color: #2E1E1E;
-}
-
-.admin-sair-btn {
-  background: transparent;
-  border: 1px solid #EAE4D9;
-  border-radius: 6px;
-  padding: 6px 12px;
-  font-size: 12px;
-  color: #5C4A42;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.admin-sair-btn:hover {
-  border-color: #6E2636;
-  color: #6E2636;
-}
-
-.admin-abas-nav {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  padding: 24px 20px 0;
-}
-
-.admin-aba-btn {
-  padding: 10px 24px;
-  border-radius: 24px;
-  border: 1px solid #EAE4D9;
-  background: #FFFFFF;
-  color: #2E1E1E;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  font-family: inherit;
-}
-
-.admin-aba-btn:hover {
-  border-color: #C4B5A5;
-}
-
-.admin-aba-ativa {
-  background: #6E2636;
-  color: #FFFFFF;
-  border-color: #6E2636;
-}
-
 .admin-content {
   width: 100%;
   max-width: 680px;
-  margin: 20px auto 0;
+  margin: 0 auto;
   padding: 0 20px;
   box-sizing: border-box;
 }
@@ -148,6 +29,96 @@
 
 .admin-card-cabecalho {
   margin-bottom: 20px;
+}
+
+.admin-card-cabecalho-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.copiar-cardapio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #EAE4D9;
+  background: #FAF7F2;
+  color: #6E2636;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.copiar-cardapio-btn:hover:not(:disabled) {
+  border-color: #6E2636;
+  background: #FFFFFF;
+}
+
+.copiar-cardapio-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.campo-label-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.campo-label-linha label {
+  margin-bottom: 0;
+}
+
+.data-atalhos {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.data-atalho-btn {
+  border: 1px solid #EAE4D9;
+  background: #FAF7F2;
+  color: #5C4A42;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.data-atalho-btn.ativo {
+  background: #6E2636;
+  border-color: #6E2636;
+  color: #FFFFFF;
+}
+
+.categoria-titulo-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.categoria-titulo-linha h3 {
+  margin: 0;
+}
+
+.categoria-contador {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6E2636;
+  background: #F5EFEA;
+  padding: 3px 10px;
+  border-radius: 12px;
 }
 
 .admin-card-cabecalho h2 {
@@ -232,6 +203,9 @@
 }
 
 .chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 8px 14px;
   border-radius: 20px;
   border: 1px solid #EAE4D9;
@@ -324,6 +298,10 @@
 }
 
 .salvar-cardapio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
   margin-top: 24px;
   padding: 16px;
@@ -340,8 +318,13 @@
   box-shadow: 0 4px 12px rgba(110, 38, 54, 0.15);
 }
 
-.salvar-cardapio-btn:hover {
+.salvar-cardapio-btn:hover:not(:disabled) {
   background: #551A27;
+}
+
+.salvar-cardapio-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 @media (max-width: 600px) {

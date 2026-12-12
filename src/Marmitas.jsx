@@ -174,6 +174,7 @@ function Marmitas({ voltar, continuar }) {
   const [aguaSel, setAguaSel] = useState(AGUA_TIPOS_PADRAO[0])
 
   const [cardapio, setCardapio] = useState(null)
+  const [lojaAberta, setLojaAberta] = useState(true)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
 
@@ -184,13 +185,25 @@ function Marmitas({ voltar, continuar }) {
         setErro('')
 
         const dataHoje = dataHojeLocal()
-        const resposta = await fetch(`${API_URL}/cardapios/${dataHoje}`)
+        const [respostaLoja, respostaCardapio] = await Promise.all([
+          fetch(`${API_URL}/loja/status`).catch(() => null),
+          fetch(`${API_URL}/cardapios/${dataHoje}`)
+        ])
 
-        if (!resposta.ok) {
+        if (respostaLoja && respostaLoja.ok) {
+          const dadosLoja = await respostaLoja.json().catch(() => ({}))
+          if (dadosLoja.aberta === false) {
+            setLojaAberta(false)
+            return
+          }
+          setLojaAberta(true)
+        }
+
+        if (!respostaCardapio.ok) {
           throw new Error('Nenhum cardápio disponível para hoje.')
         }
 
-        const dados = await resposta.json()
+        const dados = await respostaCardapio.json()
         setCardapio(dados)
       } catch (erro) {
         console.error(erro)
@@ -207,11 +220,18 @@ function Marmitas({ voltar, continuar }) {
       if (document.visibilityState === 'hidden' || buscandoCardapio) return
       buscandoCardapio = true
       try {
-        const resposta = await fetch(`${API_URL}/cardapios/${dataHojeLocal()}`)
-        if (resposta.ok) {
-          setCardapio(await resposta.json())
+        const [respostaLoja, respostaCardapio] = await Promise.all([
+          fetch(`${API_URL}/loja/status`).catch(() => null),
+          fetch(`${API_URL}/cardapios/${dataHojeLocal()}`)
+        ])
+        if (respostaLoja && respostaLoja.ok) {
+          const dadosLoja = await respostaLoja.json().catch(() => ({}))
+          if (typeof dadosLoja.aberta === 'boolean') setLojaAberta(dadosLoja.aberta)
         }
-      } catch (e) {
+        if (respostaCardapio.ok) {
+          setCardapio(await respostaCardapio.json())
+        }
+      } catch {
         // falha silenciosa em segundo plano
       } finally {
         buscandoCardapio = false
@@ -225,6 +245,18 @@ function Marmitas({ voltar, continuar }) {
     return (
       <div className="marmitas-page marmitas-carregando">
         <h2>Carregando cardápio...</h2>
+      </div>
+    )
+  }
+
+  if (!lojaAberta) {
+    return (
+      <div className="marmitas-page marmitas-erro">
+        <h2>Restaurante fechado no momento</h2>
+        <p>Nosso atendimento para pedidos online é de Segunda a Sábado, das 11:00 às 14:00.</p>
+        <button onClick={voltar} className="voltar-erro-btn">
+          ← Voltar para a tela inicial
+        </button>
       </div>
     )
   }

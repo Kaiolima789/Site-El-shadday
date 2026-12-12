@@ -1,7 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  AlertCircle,
+  ArrowRight,
+  Calendar,
+  Check,
+  ChefHat,
+  ChevronLeft,
+  ChevronRight,
+  MessageCircle,
+  Printer,
+  RefreshCw,
+  Search,
+  Truck,
+  X
+} from 'lucide-react'
 import './PedidosVivendas.css'
-import { rotuloPagamento, textoTroco } from './formasPagamento'
+import { rotuloPagamento } from './formasPagamento'
 import { API_URL } from './config'
+import AdminHeader from './AdminHeader'
 
 
 function formatarHora(criadoEm) {
@@ -27,7 +43,7 @@ function tempoDecorrido(criadoEm) {
     const diffHoras = Math.floor(diffMin / 60)
     if (diffHoras === 1) return 'há 1 hora'
     return `há ${diffHoras} horas`
-  } catch (e) {
+  } catch {
     return 'recente'
   }
 }
@@ -61,7 +77,7 @@ function hojeLocal() {
 }
 
 function formatarDataSelecionada(dataStr) {
-  const [ano, mes, dia] = dataStr.split('-')
+  const [, mes, dia] = dataStr.split('-')
   if (dataStr === hojeLocal()) return `Hoje, ${dia}/${mes}`
   const ontem = new Date()
   ontem.setDate(ontem.getDate() - 1)
@@ -207,30 +223,50 @@ function textoFaixaCobranca(pedido) {
   if (pedido.forma_pagamento === 'dinheiro' && pedido.troco_para) {
     const levar = Number(pedido.troco_para) - total
     if (levar > 0) {
-      texto += ` (Levar troco para ${formatarReais(pedido.troco_para)})`
+      texto += ` (Troco para ${formatarReais(pedido.troco_para)} — levar ${formatarReais(levar)})`
     }
   }
   return texto
 }
 
-function PedidosVivendas({ voltar, authToken, logout }) {
+function PedidosVivendas({ voltar, irParaSite, authToken, logout }) {
   const [pedidos, setPedidos] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [apiStatus, setApiStatus] = useState('checking')
   const [ultimaAtualizacao, setUltimaAtualizacao] = useState(null)
   const [filtro, setFiltro] = useState('aguardando')
+  const [filtroOrigem, setFiltroOrigem] = useState('todos')
+  const [busca, setBusca] = useState('')
   const [dataSelecionada, setDataSelecionada] = useState(dataInicialPedidos)
   const [proximoCursor, setProximoCursor] = useState('')
   const [temMais, setTemMais] = useState(false)
   const [carregandoMais, setCarregandoMais] = useState(false)
+  const [acaoEmAndamentoId, setAcaoEmAndamentoId] = useState(null)
+  const [confirmandoRecusaId, setConfirmandoRecusaId] = useState(null)
+  const [notificacao, setNotificacao] = useState(null)
   const proximoCursorRef = useRef('')
   const historicoCarregadoRef = useRef(false)
   const pedidosConhecidosRef = useRef(null)
   const carregamentoPedidosRef = useRef(false)
   const contextoAudioRef = useRef(null)
   const alertaPendenteRef = useRef(false)
+  const timerNotificacaoRef = useRef(null)
 
-  function tocarAlertaNovoPedido() {
+  const mostrarNotificacao = useCallback((texto, tipo = 'sucesso') => {
+    setNotificacao({ texto, tipo })
+    if (timerNotificacaoRef.current) clearTimeout(timerNotificacaoRef.current)
+    timerNotificacaoRef.current = setTimeout(() => {
+      setNotificacao(null)
+    }, 3500)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (timerNotificacaoRef.current) clearTimeout(timerNotificacaoRef.current)
+    }
+  }, [])
+
+  const tocarAlertaNovoPedido = useCallback(() => {
     const contexto = contextoAudioRef.current
     if (!contexto || contexto.state !== 'running') {
       alertaPendenteRef.current = true
@@ -261,7 +297,7 @@ function PedidosVivendas({ voltar, authToken, logout }) {
       avisoFalado.volume = 1
       window.speechSynthesis.speak(avisoFalado)
     }
-  }
+  }, [])
 
   useEffect(() => {
     function liberarAudio() {
@@ -292,22 +328,22 @@ function PedidosVivendas({ voltar, authToken, logout }) {
       contextoAudioRef.current?.close()
       contextoAudioRef.current = null
     }
-  }, [])
+  }, [tocarAlertaNovoPedido])
 
   useEffect(() => {
     try { window.localStorage.setItem(CHAVE_DATA_PEDIDOS, dataSelecionada) } catch {}
   }, [dataSelecionada])
 
-  async function requisicaoAdmin(url, opcoes = {}) {
+  const requisicaoAdmin = useCallback(async (url, opcoes = {}) => {
     const resposta = await fetch(url, {
       ...opcoes,
       headers: { ...opcoes.headers, Authorization: `Bearer ${authToken}` }
     })
     if (resposta.status === 401) logout?.()
     return resposta
-  }
+  }, [authToken, logout])
 
-  async function carregarPedidos(mostrarErro = true, cursor = '', carregarMais = false) {
+  const carregarPedidos = useCallback(async (mostrarErro = true, cursor = '', carregarMais = false) => {
     if (carregamentoPedidosRef.current) return
     carregamentoPedidosRef.current = true
     try {
@@ -351,13 +387,13 @@ function PedidosVivendas({ voltar, authToken, logout }) {
     } catch (erro) {
       console.error(erro)
       setApiStatus('offline')
-      if (mostrarErro) alert('N\u00e3o foi poss\u00edvel carregar os pedidos.')
+      if (mostrarErro) mostrarNotificacao('Não foi possível carregar os pedidos.', 'erro')
     } finally {
       carregamentoPedidosRef.current = false
       setCarregando(false)
       setCarregandoMais(false)
     }
-  }
+  }, [mostrarNotificacao, requisicaoAdmin, tocarAlertaNovoPedido])
 
   useEffect(() => {
     carregarPedidos()
@@ -366,9 +402,12 @@ function PedidosVivendas({ voltar, authToken, logout }) {
       carregarPedidos(false)
     }, 15000)
     return () => clearInterval(intervalo)
-  }, [])
+  }, [carregarPedidos])
 
   async function aprovarPedido(pedido) {
+    if (acaoEmAndamentoId === pedido.id) return
+    setAcaoEmAndamentoId(pedido.id)
+    setConfirmandoRecusaId(null)
     try {
       const resposta = await requisicaoAdmin(
         `${API_URL}/pedidos/${pedido.id}/aprovar`,
@@ -376,7 +415,7 @@ function PedidosVivendas({ voltar, authToken, logout }) {
       )
       const dados = await resposta.json()
       if (!resposta.ok) {
-        alert(dados.erro || 'Erro ao aprovar pedido.')
+        mostrarNotificacao(dados.erro || 'Erro ao aprovar pedido.', 'erro')
         return
       }
       imprimirPedido({ ...pedido, status: 'em_preparo' })
@@ -384,14 +423,19 @@ function PedidosVivendas({ voltar, authToken, logout }) {
         item.id === pedido.id ? { ...item, status: 'em_preparo' } : item
       ))
       setFiltro('em_preparo')
+      mostrarNotificacao(`Pedido #${pedido.id} aprovado e enviado para preparo.`)
       carregarPedidos(false)
     } catch (erro) {
       console.error(erro)
-      alert('Não foi possível conectar com o servidor.')
+      mostrarNotificacao('Não foi possível conectar com o servidor.', 'erro')
+    } finally {
+      setAcaoEmAndamentoId(null)
     }
   }
 
   async function recusarPedido(id) {
+    if (acaoEmAndamentoId === id) return
+    setAcaoEmAndamentoId(id)
     try {
       const resposta = await requisicaoAdmin(
         `${API_URL}/pedidos/${id}/recusar`,
@@ -399,17 +443,23 @@ function PedidosVivendas({ voltar, authToken, logout }) {
       )
       const dados = await resposta.json()
       if (!resposta.ok) {
-        alert(dados.erro || 'Erro ao recusar pedido.')
+        mostrarNotificacao(dados.erro || 'Erro ao recusar pedido.', 'erro')
         return
       }
+      setConfirmandoRecusaId(null)
+      mostrarNotificacao(`Pedido #${id} recusado.`)
       carregarPedidos(false)
     } catch (erro) {
       console.error(erro)
-      alert('Não foi possível conectar com o servidor.')
+      mostrarNotificacao('Não foi possível conectar com o servidor.', 'erro')
+    } finally {
+      setAcaoEmAndamentoId(null)
     }
   }
 
   async function marcarEmPreparo(id) {
+    if (acaoEmAndamentoId === id) return
+    setAcaoEmAndamentoId(id)
     try {
       const resposta = await requisicaoAdmin(
         `${API_URL}/pedidos/${id}/preparo`,
@@ -417,17 +467,22 @@ function PedidosVivendas({ voltar, authToken, logout }) {
       )
       const dados = await resposta.json()
       if (!resposta.ok) {
-        alert(dados.erro || 'Erro ao atualizar status.')
+        mostrarNotificacao(dados.erro || 'Erro ao atualizar status.', 'erro')
         return
       }
+      mostrarNotificacao(`Pedido #${id} movido para preparo.`)
       carregarPedidos(false)
     } catch (erro) {
       console.error(erro)
-      alert('Não foi possível conectar com o servidor.')
+      mostrarNotificacao('Não foi possível conectar com o servidor.', 'erro')
+    } finally {
+      setAcaoEmAndamentoId(null)
     }
   }
 
   async function marcarPronto(id) {
+    if (acaoEmAndamentoId === id) return
+    setAcaoEmAndamentoId(id)
     try {
       const resposta = await requisicaoAdmin(
         `${API_URL}/pedidos/${id}/pronto`,
@@ -435,18 +490,34 @@ function PedidosVivendas({ voltar, authToken, logout }) {
       )
       const dados = await resposta.json()
       if (!resposta.ok) {
-        alert(dados.erro || 'Erro ao atualizar status.')
+        mostrarNotificacao(dados.erro || 'Erro ao atualizar status.', 'erro')
         return
       }
+      mostrarNotificacao(`Pedido #${id} marcado como pronto para entrega.`)
       carregarPedidos(false)
     } catch (erro) {
       console.error(erro)
-      alert('Não foi possível conectar com o servidor.')
+      mostrarNotificacao('Não foi possível conectar com o servidor.', 'erro')
+    } finally {
+      setAcaoEmAndamentoId(null)
     }
   }
 
   function imprimirPedido(pedido) {
-    const janela = window.open('', '_blank', 'width=350,height=600')
+    const larguraJanela = Math.min(820, window.screen.availWidth || 820)
+    const alturaJanela = Math.min(720, window.screen.availHeight || 720)
+    const baseEsquerda = typeof window.screenLeft === 'number' ? window.screenLeft : (window.screen.availLeft || 0)
+    const baseTopo = typeof window.screenTop === 'number' ? window.screenTop : (window.screen.availTop || 0)
+    const areaLargura = window.outerWidth || window.screen.availWidth || larguraJanela
+    const areaAltura = window.outerHeight || window.screen.availHeight || alturaJanela
+    const esquerda = Math.max(0, Math.round(baseEsquerda + (areaLargura - larguraJanela) / 2))
+    const topo = Math.max(0, Math.round(baseTopo + (areaAltura - alturaJanela) / 2))
+
+    const janela = window.open(
+      '',
+      '_blank',
+      `width=${larguraJanela},height=${alturaJanela},left=${esquerda},top=${topo},resizable=yes,scrollbars=yes`
+    )
     if (!janela) {
       alert('O navegador bloqueou a janela da comanda. Permita pop-ups para este site e tente novamente.')
       return
@@ -588,79 +659,188 @@ function PedidosVivendas({ voltar, authToken, logout }) {
     }, 700)
   }
 
-  // Pedidos que exigem ação da cozinha (aguardando ou em preparo) NUNCA ficam ocultos por data
-  const pedidosFiltrados = pedidos.filter((pedido) => {
+  const termoBusca = busca.trim().toLowerCase()
+
+  const pedidosDoDia = pedidos.filter((pedido) => dataLocalDoPedido(pedido.criado_em) === dataSelecionada)
+  const pedidosDoDiaFiltradosPorBuscaEOrigem = pedidosDoDia.filter((pedido) => {
+    if (filtroOrigem === 'comum' && !ehClienteComum(pedido)) return false
+    if (filtroOrigem === 'vivendas' && ehClienteComum(pedido)) return false
+    if (!termoBusca) return true
+
+    const campos = [
+      `#${pedido.id}`,
+      String(pedido.id),
+      pedido.nome,
+      pedido.telefone,
+      pedido.endereco,
+      pedido.loja,
+      pedido.codigo_vivendas,
+      pedido.codigo
+    ]
+    return campos.some((campo) => String(campo || '').toLowerCase().includes(termoBusca))
+  })
+
+  const pedidosFiltrados = pedidosDoDiaFiltradosPorBuscaEOrigem.filter((pedido) => {
     const status = normalizarStatus(pedido.status)
-    if (dataLocalDoPedido(pedido.criado_em) !== dataSelecionada) return false
     if (filtro === 'aguardando') return status === 'aguardando'
     if (filtro === 'em_preparo') return status === 'em_preparo' || status === 'aprovado'
     return status === filtro
   })
 
   const contagem = {
-    aguardando: pedidos.filter((p) => dataLocalDoPedido(p.criado_em) === dataSelecionada && normalizarStatus(p.status) === 'aguardando').length,
-    em_preparo: pedidos.filter((p) => dataLocalDoPedido(p.criado_em) === dataSelecionada && ['em_preparo', 'aprovado'].includes(normalizarStatus(p.status))).length,
-    pronto: pedidos.filter((p) => dataLocalDoPedido(p.criado_em) === dataSelecionada && normalizarStatus(p.status) === 'pronto').length,
-    recusado: pedidos.filter((p) => dataLocalDoPedido(p.criado_em) === dataSelecionada && normalizarStatus(p.status) === 'recusado').length
+    aguardando: pedidosDoDiaFiltradosPorBuscaEOrigem.filter((p) => normalizarStatus(p.status) === 'aguardando').length,
+    em_preparo: pedidosDoDiaFiltradosPorBuscaEOrigem.filter((p) => ['em_preparo', 'aprovado'].includes(normalizarStatus(p.status))).length,
+    pronto: pedidosDoDiaFiltradosPorBuscaEOrigem.filter((p) => normalizarStatus(p.status) === 'pronto').length,
+    recusado: pedidosDoDiaFiltradosPorBuscaEOrigem.filter((p) => normalizarStatus(p.status) === 'recusado').length
   }
+
+  const aguardandoOutrasDatas = pedidos.filter(
+    (p) => dataLocalDoPedido(p.criado_em) !== dataSelecionada && normalizarStatus(p.status) === 'aguardando'
+  )
+  const dataOutroAguardando = aguardandoOutrasDatas[0] ? dataLocalDoPedido(aguardandoOutrasDatas[0].criado_em) : ''
+
+  const pedidosAtivosDoDia = pedidosDoDia.filter((p) => normalizarStatus(p.status) !== 'recusado')
+  const totalMarmitasDia = pedidosAtivosDoDia.reduce(
+    (acc, p) => acc + (Number(p.quantidade_marmitas) || listarMarmitas(p).length || 1),
+    0
+  )
+  const faturamentoDia = pedidosAtivosDoDia.reduce(
+    (acc, p) => acc + Number(p.valor_cobrar !== undefined && p.valor_cobrar !== null ? p.valor_cobrar : p.preco || 0),
+    0
+  )
 
   return (
     <div className="pedidos-vivendas-page">
 
-      {/* 1. HEADER SUPERIOR FIGMA */}
-      <header className="admin-header">
-        <div className="admin-header-esquerda">
-          <h1>EL SHADDAY • PAINEL ADMIN</h1>
-        </div>
+      <AdminHeader
+        authToken={authToken}
+        logout={logout}
+        onIrSite={irParaSite}
+        apiStatus={apiStatus}
+        ultimaAtualizacao={ultimaAtualizacao}
+        onNotificar={mostrarNotificacao}
+      />
 
-        <div className="admin-header-direita">
-          <div className={`admin-api-status admin-api-status-${apiStatus}`} role="status" aria-live="polite">
-            <span className="admin-api-status-ponto" aria-hidden="true">●</span>
-            <span>
-              {apiStatus === 'online' && 'API conectada'}
-              {apiStatus === 'offline' && 'API sem conexão — lista pode estar desatualizada'}
-              {apiStatus === 'checking' && 'Verificando API...'}
-            </span>
-            {ultimaAtualizacao && (
-              <time dateTime={ultimaAtualizacao.toISOString()}>
-                Atualizado às {ultimaAtualizacao.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-              </time>
-            )}
-          </div>
-
-          <label className="admin-status-toggle">
-            <span className="status-dot-verde">●</span>
-            <span>Restaurante Aberto</span>
-            <input type="checkbox" defaultChecked />
-            <span className="toggle-switch"></span>
-          </label>
-
-          <button onClick={voltar} className="admin-sair-btn" title="Voltar ao Cardápio">
-            <span>👤</span>
-            <span>Admin</span>
-          </button>
-        </div>
-      </header>
-
-      {/* 2. ABAS CENTRAIS FIGMA (GERENCIAR CARDÁPIO | PEDIDOS RECEBIDOS) */}
+      {/* ABAS CENTRAIS (GERENCIAR CARDÁPIO | PEDIDOS RECEBIDOS) */}
       <div className="admin-abas-nav">
-        <button className="admin-aba-btn" onClick={voltar}>
+        <button type="button" className="admin-aba-btn" onClick={voltar}>
           Gerenciar Cardápio
         </button>
 
-        <button className="admin-aba-btn admin-aba-ativa">
-          Pedidos Recebidos ({pedidosFiltrados.length})
+        <button type="button" className="admin-aba-btn admin-aba-ativa">
+          Pedidos Recebidos
+          {contagem.aguardando > 0 && (
+            <span className="admin-aba-contador">{contagem.aguardando}</span>
+          )}
         </button>
       </div>
 
       <main className="pedidos-vivendas-conteudo">
 
-        {/* 3. BARRA DE FILTROS FIGMA */}
+        {notificacao && (
+          <div className={`admin-toast admin-toast-${notificacao.tipo}`} role="status">
+            <span>{notificacao.texto}</span>
+            <button type="button" onClick={() => setNotificacao(null)} aria-label="Fechar aviso">
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
+        {aguardandoOutrasDatas.length > 0 && (
+          <div className="pedidos-alerta-outra-data" role="status">
+            <div className="pedidos-alerta-texto">
+              <AlertCircle size={16} aria-hidden="true" />
+              <span>
+                Há {aguardandoOutrasDatas.length} pedido(s) aguardando aprovação em{' '}
+                <strong>{formatarDataSelecionada(dataOutroAguardando)}</strong>.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDataSelecionada(dataOutroAguardando)
+                setFiltro('aguardando')
+              }}
+            >
+              Ver agora
+            </button>
+          </div>
+        )}
+
+        {/* RESUMO DO DIA */}
+        <section className="pedidos-resumo-grid" aria-label="Resumo do dia">
+          <div className="resumo-kpi-card">
+            <span className="resumo-kpi-label">Pedidos válidos no dia</span>
+            <strong className="resumo-kpi-valor">{pedidosAtivosDoDia.length}</strong>
+          </div>
+          <div className="resumo-kpi-card">
+            <span className="resumo-kpi-label">Marmitas do dia</span>
+            <strong className="resumo-kpi-valor">{totalMarmitasDia}</strong>
+          </div>
+          <div className="resumo-kpi-card">
+            <span className="resumo-kpi-label">Aguardando agora</span>
+            <strong className="resumo-kpi-valor">{contagem.aguardando}</strong>
+          </div>
+          <div className="resumo-kpi-card">
+            <span className="resumo-kpi-label">Total a cobrar no dia</span>
+            <strong className="resumo-kpi-valor">{formatarReais(faturamentoDia)}</strong>
+          </div>
+        </section>
+
+        {/* BARRA DE BUSCA E ORIGEM */}
+        <div className="pedidos-pesquisa-barra">
+          <div className="pedidos-busca-input-wrap">
+            <Search size={16} className="pedidos-busca-icone" aria-hidden="true" />
+            <input
+              type="search"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Buscar por #pedido, cliente, telefone, loja ou código..."
+              aria-label="Buscar pedidos"
+            />
+            {busca && (
+              <button
+                type="button"
+                className="pedidos-busca-limpar"
+                onClick={() => setBusca('')}
+                aria-label="Limpar busca"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+
+          <div className="pedidos-origem-pills" role="group" aria-label="Filtrar por origem">
+            <button
+              type="button"
+              className={`origem-pill ${filtroOrigem === 'todos' ? 'origem-pill-ativa' : ''}`}
+              onClick={() => setFiltroOrigem('todos')}
+            >
+              Todos
+            </button>
+            <button
+              type="button"
+              className={`origem-pill ${filtroOrigem === 'comum' ? 'origem-pill-ativa' : ''}`}
+              onClick={() => setFiltroOrigem('comum')}
+            >
+              Cliente Comum
+            </button>
+            <button
+              type="button"
+              className={`origem-pill ${filtroOrigem === 'vivendas' ? 'origem-pill-ativa' : ''}`}
+              onClick={() => setFiltroOrigem('vivendas')}
+            >
+              Vivendas
+            </button>
+          </div>
+        </div>
+
+        {/* BARRA DE FILTROS */}
         <div className="pedidos-filtro-barra">
           <div className="pedidos-dia-nav">
             <span className="pedidos-dia-label">
               <label className="pedidos-calendario-picker" title="Escolher data">
-                <svg aria-hidden="true" viewBox="0 0 16 16" focusable="false"><rect x="2.25" y="3.5" width="11.5" height="10" rx="1.25" /><path d="M5 2v3M11 2v3M2.5 6.25h11" /></svg>
+                <Calendar size={14} aria-hidden="true" />
                 <input
                   type="date"
                   value={dataSelecionada}
@@ -676,18 +856,20 @@ function PedidosVivendas({ voltar, authToken, logout }) {
               type="button"
               onClick={() => setDataSelecionada((d) => mudarDia(d, -1))}
               title="Dia anterior"
+              aria-label="Dia anterior"
             >
-              ←
+              <ChevronLeft size={16} />
             </button>
             <button
               type="button"
               onClick={() => setDataSelecionada((d) => mudarDia(d, 1))}
               title="Próximo dia"
+              aria-label="Próximo dia"
             >
-              →
+              <ChevronRight size={16} />
             </button>
             {dataSelecionada !== hojeLocal() && (
-              <button type="button" onClick={() => setDataSelecionada(hojeLocal())}>
+              <button type="button" className="pedidos-hoje-btn" onClick={() => setDataSelecionada(hojeLocal())}>
                 Hoje
               </button>
             )}
@@ -695,6 +877,7 @@ function PedidosVivendas({ voltar, authToken, logout }) {
 
           <div className="pedidos-abas">
             <button
+              type="button"
               className={`aba-btn ${filtro === 'aguardando' ? 'aba-ativa' : ''}`}
               onClick={() => setFiltro('aguardando')}
             >
@@ -702,6 +885,7 @@ function PedidosVivendas({ voltar, authToken, logout }) {
             </button>
 
             <button
+              type="button"
               className={`aba-btn ${filtro === 'em_preparo' ? 'aba-ativa' : ''}`}
               onClick={() => setFiltro('em_preparo')}
             >
@@ -709,6 +893,7 @@ function PedidosVivendas({ voltar, authToken, logout }) {
             </button>
 
             <button
+              type="button"
               className={`aba-btn ${filtro === 'pronto' ? 'aba-ativa' : ''}`}
               onClick={() => setFiltro('pronto')}
             >
@@ -716,6 +901,7 @@ function PedidosVivendas({ voltar, authToken, logout }) {
             </button>
 
             <button
+              type="button"
               className={`aba-btn ${filtro === 'recusado' ? 'aba-ativa' : ''}`}
               onClick={() => setFiltro('recusado')}
             >
@@ -729,27 +915,33 @@ function PedidosVivendas({ voltar, authToken, logout }) {
             onClick={() => carregarPedidos(true)}
             title="Atualizar lista de pedidos"
           >
-            <span>⟳</span>
+            <RefreshCw size={14} aria-hidden="true" />
             <span>Atualizar</span>
           </button>
         </div>
 
-        {carregando && <p className="pedidos-vazio-card">Carregando pedidos...</p>}
+        {carregando && <p className="pedido-vazio-card">Carregando pedidos...</p>}
 
         {!carregando && pedidosFiltrados.length === 0 && (
           <div className="pedido-vazio-card">
             <h3>Nenhum pedido encontrado</h3>
-            <p>Não há pedidos com status &quot;{rotuloStatus(filtro)}&quot; para esta data.</p>
+            <p>
+              {busca || filtroOrigem !== 'todos'
+                ? 'Nenhum pedido corresponde aos filtros aplicados nesta data.'
+                : `Não há pedidos com status "${rotuloStatus(filtro)}" para esta data.`}
+            </p>
           </div>
         )}
 
-        {/* 4. CARDS DE PEDIDO FIGMA */}
+        {/* CARDS DE PEDIDO */}
         <div className="pedidos-grid">
           {pedidosFiltrados.map((pedido) => {
             const carne = ehClienteComum(pedido) ? '' : textoCarne(pedido)
             const bebida = textoBebida(pedido)
             const status = normalizarStatus(pedido.status)
             const telLimpo = pedido.telefone ? pedido.telefone.replace(/\D/g, '') : ''
+            const ocupado = acaoEmAndamentoId === pedido.id
+            const confirmandoRecusa = confirmandoRecusaId === pedido.id
 
             return (
               <div className="pedido-card" key={pedido.id}>
@@ -775,7 +967,7 @@ function PedidosVivendas({ voltar, authToken, logout }) {
                 <div className="pedido-cliente-caixa">
                   <div className="cliente-topo-linha">
                     <span className="cliente-dados-linha">
-                      Cliente: {pedido.nome}
+                      Cliente: <strong>{pedido.nome}</strong>
                     </span>
 
                     {telLimpo && (
@@ -787,7 +979,8 @@ function PedidosVivendas({ voltar, authToken, logout }) {
                         rel="noopener noreferrer"
                         className="btn-whatsapp-figma"
                       >
-                        WhatsApp
+                        <MessageCircle size={14} aria-hidden="true" />
+                        <span>WhatsApp</span>
                       </a>
                     )}
                   </div>
@@ -840,17 +1033,44 @@ function PedidosVivendas({ voltar, authToken, logout }) {
                       <button
                         type="button"
                         className="btn-aprovar-figma"
+                        disabled={ocupado}
                         onClick={() => aprovarPedido(pedido)}
                       >
-                        ✓ Aprovar Pedido
+                        <Check size={16} aria-hidden="true" />
+                        <span>{ocupado ? 'Aprovando...' : 'Aprovar Pedido'}</span>
                       </button>
-                      <button
-                        type="button"
-                        className="btn-recusar-figma"
-                        onClick={() => recusarPedido(pedido.id)}
-                      >
-                        ✕ Recusar
-                      </button>
+
+                      {confirmandoRecusa ? (
+                        <div className="recusa-confirmacao-grupo">
+                          <button
+                            type="button"
+                            className="btn-recusar-confirmar"
+                            disabled={ocupado}
+                            onClick={() => recusarPedido(pedido.id)}
+                          >
+                            <X size={15} aria-hidden="true" />
+                            <span>{ocupado ? 'Recusando...' : 'Confirmar recusa'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-recusar-cancelar"
+                            disabled={ocupado}
+                            onClick={() => setConfirmandoRecusaId(null)}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-recusar-figma"
+                          disabled={ocupado}
+                          onClick={() => setConfirmandoRecusaId(pedido.id)}
+                        >
+                          <X size={16} aria-hidden="true" />
+                          <span>Recusar</span>
+                        </button>
+                      )}
                     </>
                   )}
 
@@ -858,9 +1078,12 @@ function PedidosVivendas({ voltar, authToken, logout }) {
                     <button
                       type="button"
                       className="btn-preparo-figma"
+                      disabled={ocupado}
                       onClick={() => marcarEmPreparo(pedido.id)}
                     >
-                      👨‍🍳 Iniciar Preparo →
+                      <ChefHat size={16} aria-hidden="true" />
+                      <span>{ocupado ? 'Atualizando...' : 'Iniciar Preparo'}</span>
+                      <ArrowRight size={15} aria-hidden="true" />
                     </button>
                   )}
 
@@ -868,9 +1091,12 @@ function PedidosVivendas({ voltar, authToken, logout }) {
                     <button
                       type="button"
                       className="btn-pronto-figma"
+                      disabled={ocupado}
                       onClick={() => marcarPronto(pedido.id)}
                     >
-                      🚀 Pronto / Saiu para Entrega →
+                      <Truck size={16} aria-hidden="true" />
+                      <span>{ocupado ? 'Atualizando...' : 'Pronto / Saiu para Entrega'}</span>
+                      <ArrowRight size={15} aria-hidden="true" />
                     </button>
                   )}
 
@@ -879,7 +1105,8 @@ function PedidosVivendas({ voltar, authToken, logout }) {
                     className="btn-imprimir-figma"
                     onClick={() => imprimirPedido(pedido)}
                   >
-                    🖨 Imprimir comanda
+                    <Printer size={16} aria-hidden="true" />
+                    <span>Imprimir comanda</span>
                   </button>
                 </div>
 
@@ -889,17 +1116,19 @@ function PedidosVivendas({ voltar, authToken, logout }) {
         </div>
 
         {temMais && (
-          <button
-            type="button"
-            className="btn-imprimir-figma"
-            disabled={carregandoMais}
-            onClick={() => {
-              setCarregandoMais(true)
-              carregarPedidos(false, proximoCursor, true)
-            }}
-          >
-            {carregandoMais ? 'Carregando...' : 'Carregar mais pedidos'}
-          </button>
+          <div className="carregar-mais-wrap">
+            <button
+              type="button"
+              className="btn-imprimir-figma"
+              disabled={carregandoMais}
+              onClick={() => {
+                setCarregandoMais(true)
+                carregarPedidos(false, proximoCursor, true)
+              }}
+            >
+              {carregandoMais ? 'Carregando...' : 'Carregar mais pedidos'}
+            </button>
+          </div>
         )}
 
       </main>

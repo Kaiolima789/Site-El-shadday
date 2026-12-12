@@ -3,7 +3,8 @@ import {
   MapPin,
   Clock,
   Heart,
-  ArrowRight
+  ArrowRight,
+  Bike
 } from 'lucide-react'
 import './Home.css'
 import marmitaHero from './assets/marmita-hero.jpg'
@@ -124,7 +125,10 @@ function Home({ irParaPedido, pedidosEmAndamento = [], acompanharPedido }) {
                   onClick={() => acompanharPedido(pedidoEmAndamento)}
                 >
                   <span className="home-pedido-andamento-texto">
-                    <strong>🛵 Você tem um pedido em andamento!</strong>
+                    <strong style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <Bike size={16} aria-hidden="true" />
+                      <span>Você tem um pedido em andamento!</span>
+                    </strong>
                     <span>Pedido #{pedidoEmAndamento.id}</span>
                   </span>
                   <span className="home-pedido-andamento-link">

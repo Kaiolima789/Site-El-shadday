@@ -182,6 +182,34 @@ app.get('/health', async (req, res) => {
   }
 })
 
+app.get('/loja/status', limitarConsultasPublicas, async (req, res) => {
+  try {
+    const config = await db.get("SELECT valor FROM configuracoes WHERE chave = 'loja_aberta'")
+    return res.json({ aberta: config ? config.valor !== 'false' : true })
+  } catch (erro) {
+    console.error('Erro ao consultar status da loja:', erro)
+    return res.status(500).json({ erro: 'Erro ao consultar status da loja.' })
+  }
+})
+
+app.put('/admin/loja', exigirAdmin, async (req, res) => {
+  if (typeof req.body?.aberta !== 'boolean') {
+    return res.status(400).json({ erro: 'Informe se a loja está aberta (true ou false).' })
+  }
+  const valor = req.body.aberta ? 'true' : 'false'
+  try {
+    await db.run(`
+      INSERT INTO configuracoes (chave, valor)
+      VALUES ('loja_aberta', ?)
+      ON CONFLICT (chave) DO UPDATE SET valor = EXCLUDED.valor
+    `, [valor])
+    return res.json({ aberta: req.body.aberta })
+  } catch (erro) {
+    console.error('Erro ao atualizar status da loja:', erro)
+    return res.status(500).json({ erro: 'Não foi possível atualizar o status da loja.' })
+  }
+})
+
 function validarCardapio(body) {
   const data = typeof body?.data === 'string' ? body.data : ''
   const dataValida = /^\d{4}-\d{2}-\d{2}$/.test(data) &&
@@ -358,6 +386,11 @@ app.post('/pedidos', limitarPedidos, async (req, res) => {
       WHERE chave_idempotencia = ?
     `, [chaveIdempotencia])
     if (pedidoExistente) return responderPedidoExistente(res, pedidoExistente)
+  }
+
+  const configLoja = await db.get("SELECT valor FROM configuracoes WHERE chave = 'loja_aberta'")
+  if (configLoja && configLoja.valor === 'false') {
+    return res.status(403).json({ erro: 'O restaurante está fechado no momento para novos pedidos.' })
   }
 
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {

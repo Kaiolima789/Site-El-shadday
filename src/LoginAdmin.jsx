@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock } from 'lucide-react'
 import './LoginAdmin.css'
 import { API_URL } from './config'
 
@@ -26,14 +27,14 @@ function LoginAdmin({ voltar, onLoginSucesso }) {
       })
       const dados = await resposta.json().catch(() => ({}))
       if (!resposta.ok) {
-        setErro(dados.erro || 'N\u00e3o foi poss\u00edvel entrar no painel.')
+        setErro(dados.erro || 'Não foi possível entrar no painel.')
         return
       }
       sessionStorage.setItem('elshadday_admin_token', dados.token)
       onLoginSucesso(dados.token)
     } catch (erroRequisicao) {
       console.error(erroRequisicao)
-      setErro('N\u00e3o foi poss\u00edvel conectar ao servidor. Tente novamente.')
+      setErro('Não foi possível conectar ao servidor. Tente novamente.')
     } finally {
       setCarregando(false)
     }
@@ -47,7 +48,9 @@ function LoginAdmin({ voltar, onLoginSucesso }) {
           <span>— RESTAURANTE —</span>
         </div>
 
-        <div className="login-admin-icone">🔒</div>
+        <div className="login-admin-icone" aria-hidden="true">
+          <Lock size={24} />
+        </div>
 
         <h2>Área do Restaurante</h2>
         <p>Acesso exclusivo para gerenciar pedidos e cardápio.</p>
@@ -61,7 +64,7 @@ function LoginAdmin({ voltar, onLoginSucesso }) {
               <input
                 id="senha-admin"
                 type={mostrarSenha ? 'text' : 'password'}
-                placeholder="Digite a senha do dono"
+                placeholder="Digite a senha do administrador"
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
                 autoFocus
@@ -71,19 +74,22 @@ function LoginAdmin({ voltar, onLoginSucesso }) {
                 className="login-admin-ver-senha"
                 onClick={() => setMostrarSenha(!mostrarSenha)}
                 title={mostrarSenha ? 'Ocultar senha' : 'Ver senha'}
+                aria-label={mostrarSenha ? 'Ocultar senha' : 'Ver senha'}
               >
-                {mostrarSenha ? '👁️' : '🔒'}
+                {mostrarSenha ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
           </div>
 
           <button type="submit" className="login-admin-btn-entrar" disabled={carregando}>
-            {carregando ? 'Verificando...' : 'Entrar no Painel \u2192'}
+            <span>{carregando ? 'Verificando...' : 'Entrar no Painel'}</span>
+            {!carregando && <ArrowRight size={16} aria-hidden="true" />}
           </button>
         </form>
 
         <button type="button" className="login-admin-btn-voltar" onClick={voltar}>
-          ← Voltar ao site de pedidos
+          <ArrowLeft size={14} aria-hidden="true" />
+          <span>Voltar ao site de pedidos</span>
         </button>
       </div>
     </div>

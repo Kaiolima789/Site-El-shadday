@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Info } from 'lucide-react'
 import './ClienteComum.css'
 import FormaPagamento from './FormaPagamento'
 import { API_URL } from './config'
@@ -291,8 +292,9 @@ function ClienteComum({ voltar, pedido, enviarPedido }) {
                   </div>
 
                   {regiaoEntrega.id === 'demais' && (
-                    <p className="cc-regiao-aviso">
-                      ℹ️ Válido para bairros próximos (raio de até ~15 km). Endereços muito distantes serão confirmados pela loja.
+                    <p className="cc-regiao-aviso" style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
+                      <Info size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+                      <span>Válido para bairros próximos (raio de até ~15 km). Endereços muito distantes serão confirmados pela loja.</span>
                     </p>
                   )}
                 </div>
@@ -304,7 +306,6 @@ function ClienteComum({ voltar, pedido, enviarPedido }) {
                     placeholder="Rua, número, quadra, referência"
                     value={endereco}
                     onChange={(e) => setEndereco(e.target.value)}
-                    autoFocus
                   />
                 </div>
               </>

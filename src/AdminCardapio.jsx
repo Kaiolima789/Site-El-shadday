@@ -1,6 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowRight, Check, Copy, Plus, X } from 'lucide-react'
 import './AdminCardapio.css'
 import { API_URL } from './config'
+import AdminHeader from './AdminHeader'
 
 const PROTEINAS_SUGERIDAS = [
   'Churrasco',
@@ -21,23 +23,24 @@ const GUARNICOES_FIXAS = [
   'Maionese'
 ]
 
-function dataHojeFormatada() {
-  const hoje = new Date()
-  const dia = String(hoje.getDate()).padStart(2, '0')
-  const mes = String(hoje.getMonth() + 1).padStart(2, '0')
-  return `${dia}/${mes}`
-}
-
-function dataHojeISO() {
-  const hoje = new Date()
-  const ano = hoje.getFullYear()
-  const mes = String(hoje.getMonth() + 1).padStart(2, '0')
-  const dia = String(hoje.getDate()).padStart(2, '0')
+function dataComOffsetISO(diasOffset = 0) {
+  const data = new Date()
+  data.setDate(data.getDate() + diasOffset)
+  const ano = data.getFullYear()
+  const mes = String(data.getMonth() + 1).padStart(2, '0')
+  const dia = String(data.getDate()).padStart(2, '0')
   return `${ano}-${mes}-${dia}`
 }
 
+function deslocarDataISO(dataStr, dias) {
+  const [ano, mes, dia] = dataStr.split('-').map(Number)
+  const d = new Date(ano, mes - 1, dia)
+  d.setDate(d.getDate() + dias)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 function AdminCardapio({ voltar, pedidos, authToken, logout }) {
-  const [data, setData] = useState(dataHojeISO())
+  const [data, setData] = useState(() => dataComOffsetISO(0))
   const [preco, setPreco] = useState('18.00')
 
   const [opcoes, setOpcoes] = useState({
@@ -54,13 +57,26 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
   const [mensagem, setMensagem] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [consultando, setConsultando] = useState(false)
+  const [copiandoAnterior, setCopiandoAnterior] = useState(false)
+  const [notificacao, setNotificacao] = useState(null)
   const consultaId = useRef(0)
+  const timerNotificacaoRef = useRef(null)
 
-  useEffect(() => {
-    verificarCardapio(dataHojeISO())
+  const mostrarNotificacao = useCallback((texto, tipo = 'sucesso') => {
+    setNotificacao({ texto, tipo })
+    if (timerNotificacaoRef.current) clearTimeout(timerNotificacaoRef.current)
+    timerNotificacaoRef.current = setTimeout(() => {
+      setNotificacao(null)
+    }, 3500)
   }, [])
 
-  async function verificarCardapio(dataEscolhida) {
+  useEffect(() => {
+    return () => {
+      if (timerNotificacaoRef.current) clearTimeout(timerNotificacaoRef.current)
+    }
+  }, [])
+
+  const verificarCardapio = useCallback(async (dataEscolhida) => {
     if (!dataEscolhida) return
     const idConsulta = ++consultaId.current
     setConsultando(true)
@@ -71,15 +87,15 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
 
       if (resposta.status === 404) {
         setModoEdicao(false)
-        setMensagem('Novo card\u00e1pio para esta data.')
+        setMensagem('Novo cardápio para esta data.')
         return
       }
-      if (!resposta.ok) throw new Error('Erro ao consultar card\u00e1pio')
+      if (!resposta.ok) throw new Error('Erro ao consultar cardápio')
 
       const dados = await resposta.json()
       if (idConsulta !== consultaId.current) return
       setModoEdicao(true)
-      setMensagem('Card\u00e1pio encontrado. Voc\u00ea est\u00e1 editando.')
+      setMensagem('Cardápio encontrado. Você está editando.')
       setPreco(String(dados.preco || '18.00'))
 
       const novasOpcoes = { carne: [], guarnicao: [] }
@@ -89,14 +105,61 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
       setOpcoes(novasOpcoes)
     } catch (erro) {
       console.error(erro)
-      if (idConsulta === consultaId.current) setMensagem('N\u00e3o foi poss\u00edvel carregar o card\u00e1pio do servidor.')
+      if (idConsulta === consultaId.current) setMensagem('Não foi possível carregar o cardápio do servidor.')
     } finally {
       if (idConsulta === consultaId.current) setConsultando(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    verificarCardapio(dataComOffsetISO(0))
+  }, [verificarCardapio])
+
+  async function copiarUltimoCardapio() {
+    if (copiandoAnterior || consultando || salvando) return
+    setCopiandoAnterior(true)
+    try {
+      for (let i = 1; i <= 7; i += 1) {
+        const dataAnterior = deslocarDataISO(data, -i)
+        const resposta = await fetch(`${API_URL}/cardapios/${dataAnterior}`)
+        if (resposta.ok) {
+          const dados = await resposta.json()
+          const novasOpcoes = { carne: [], guarnicao: [] }
+          ;(Array.isArray(dados.opcoes) ? dados.opcoes : []).forEach((opcao) => {
+            if (novasOpcoes[opcao.categoria]) novasOpcoes[opcao.categoria].push(opcao.nome)
+          })
+          setPreco(String(dados.preco || '18.00'))
+          setOpcoes(novasOpcoes)
+          const [, mes, dia] = dataAnterior.split('-')
+          mostrarNotificacao(`Opções copiadas do cardápio de ${dia}/${mes}. Revise e salve para publicar.`)
+          return
+        }
+      }
+      mostrarNotificacao('Nenhum cardápio encontrado nos últimos 7 dias para copiar.', 'erro')
+    } catch {
+      mostrarNotificacao('Não foi possível buscar o cardápio anterior.', 'erro')
+    } finally {
+      setCopiandoAnterior(false)
     }
   }
 
   async function salvarCardapio() {
     if (salvando || consultando) return
+
+    const valorPreco = Number(String(preco).replace(',', '.'))
+    if (!Number.isFinite(valorPreco) || valorPreco <= 0) {
+      mostrarNotificacao('Informe um preço válido maior que zero para a marmita.', 'erro')
+      return
+    }
+    if (opcoes.carne.length === 0) {
+      mostrarNotificacao('Selecione pelo menos uma proteína para publicar o cardápio.', 'erro')
+      return
+    }
+    if (opcoes.carne.length + opcoes.guarnicao.length > 40) {
+      mostrarNotificacao('O cardápio pode ter no máximo 40 opções somadas.', 'erro')
+      return
+    }
+
     setSalvando(true)
     try {
       const opcoesFormatadas = Object.entries(opcoes).flatMap(([categoria, itens]) =>
@@ -110,7 +173,7 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`
         },
-        body: JSON.stringify({ data, preco: Number(preco), opcoes: opcoesFormatadas })
+        body: JSON.stringify({ data, preco: valorPreco, opcoes: opcoesFormatadas })
       })
       const resultado = await resposta.json().catch(() => ({}))
 
@@ -118,28 +181,36 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
         if (resposta.status === 401) logout?.()
         if (resposta.status === 409 && resultado.id) {
           await verificarCardapio(data)
-          setMensagem('Este card\u00e1pio j\u00e1 estava salvo. Confira os dados carregados e salve novamente para atualizar.')
+          setMensagem('Este cardápio já estava salvo. Confira os dados carregados e salve novamente para atualizar.')
         }
-        alert(resultado.erro || 'Erro ao salvar card\u00e1pio.')
+        mostrarNotificacao(resultado.erro || 'Erro ao salvar cardápio.', 'erro')
         return
       }
 
-      alert(modoEdicao ? 'Card\u00e1pio atualizado e publicado com sucesso!' : 'Card\u00e1pio criado e publicado com sucesso!')
+      mostrarNotificacao(modoEdicao ? 'Cardápio atualizado e publicado com sucesso!' : 'Cardápio criado e publicado com sucesso!')
+      setMensagem('Cardápio salvo e publicado.')
       setModoEdicao(true)
     } catch (erro) {
       console.error(erro)
       await verificarCardapio(data)
-      alert('A conex\u00e3o caiu durante o salvamento. Verifique se o card\u00e1pio foi carregado antes de tentar novamente.')
+      mostrarNotificacao('A conexão caiu durante o salvamento. Confira os dados antes de tentar novamente.', 'erro')
     } finally {
       setSalvando(false)
     }
+  }
+
+  function selecionarData(novaData) {
+    if (!novaData) return
+    setData(novaData)
+    setModoEdicao(false)
+    verificarCardapio(novaData)
   }
 
   function adicionarOpcao(categoria) {
     const nome = novaOpcao[categoria].trim()
     if (!nome) return
 
-    if (opcoes[categoria].includes(nome)) {
+    if (opcoes[categoria].some((item) => item.toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR'))) {
       setNovaOpcao({ ...novaOpcao, [categoria]: '' })
       return
     }
@@ -155,101 +226,112 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
     })
   }
 
-  function removerOpcao(categoria, index) {
-    setOpcoes({
-      ...opcoes,
-      [categoria]: opcoes[categoria].filter((_, i) => i !== index)
-    })
-  }
-
-  function alternarProteina(nome) {
+  function alternarOpcao(categoria, nome) {
     setOpcoes((atual) => {
-      const jaSelecionada = atual.carne.includes(nome)
+      const jaSelecionada = atual[categoria].includes(nome)
       return {
         ...atual,
-        carne: jaSelecionada
-          ? atual.carne.filter((item) => item !== nome)
-          : [...atual.carne, nome]
+        [categoria]: jaSelecionada
+          ? atual[categoria].filter((item) => item !== nome)
+          : [...atual[categoria], nome]
       }
     })
   }
 
-  function alternarGuarnicao(nome) {
-    setOpcoes((atual) => {
-      const jaSelecionada = atual.guarnicao.includes(nome)
-      return {
-        ...atual,
-        guarnicao: jaSelecionada
-          ? atual.guarnicao.filter((item) => item !== nome)
-          : [...atual.guarnicao, nome]
-      }
-    })
-  }
+  const hojeISO = dataComOffsetISO(0)
+  const amanhaISO = dataComOffsetISO(1)
 
   return (
     <div className="admin-page">
 
-      {/* BARRA SUPERIOR */}
-      <header className="admin-header">
-        <div className="admin-header-esquerda">
-          <h1>EL SHADDAY • PAINEL ADMIN</h1>
-        </div>
-
-        <div className="admin-header-direita">
-          <label className="admin-status-toggle">
-            <input type="checkbox" defaultChecked />
-            <span className="toggle-switch"></span>
-            <span className="toggle-texto">Restaurante Aberto</span>
-          </label>
-
-          <button onClick={voltar} className="admin-sair-btn" title="Ir para o site">
-            Ver site
-          </button>
-        </div>
-      </header>
+      <AdminHeader
+        authToken={authToken}
+        logout={logout}
+        onIrSite={voltar}
+        onNotificar={mostrarNotificacao}
+      />
 
       {/* ABAS DE NAVEGAÇÃO DO ADMIN */}
       <div className="admin-abas-nav">
-        <button className="admin-aba-btn admin-aba-ativa">
+        <button type="button" className="admin-aba-btn admin-aba-ativa">
           Gerenciar Cardápio
         </button>
 
-        <button className="admin-aba-btn" onClick={pedidos}>
+        <button type="button" className="admin-aba-btn" onClick={pedidos}>
           Pedidos Recebidos
         </button>
       </div>
 
       <main className="admin-content">
 
+        {notificacao && (
+          <div className={`admin-toast admin-toast-${notificacao.tipo}`} role="status">
+            <span>{notificacao.texto}</span>
+            <button type="button" onClick={() => setNotificacao(null)} aria-label="Fechar aviso">
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
         <section className="admin-card">
 
           <div className="admin-card-cabecalho">
-            <h2>Criar Cardápio do Dia</h2>
-            <p className="admin-subtitulo">
-              Prepare o cardápio que estará disponível para os clientes hoje.
-            </p>
+            <div className="admin-card-cabecalho-topo">
+              <div>
+                <h2>{modoEdicao ? 'Editar Cardápio do Dia' : 'Criar Cardápio do Dia'}</h2>
+                <p className="admin-subtitulo">
+                  Prepare o cardápio que estará disponível para os clientes.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="copiar-cardapio-btn"
+                onClick={copiarUltimoCardapio}
+                disabled={copiandoAnterior || consultando || salvando}
+                title="Copiar proteínas, guarnições e preço do último cardápio cadastrado"
+              >
+                <Copy size={14} aria-hidden="true" />
+                <span>{copiandoAnterior ? 'Buscando...' : 'Copiar último cardápio'}</span>
+              </button>
+            </div>
           </div>
 
           <div className="admin-campos-linha">
             <div className="campo">
-              <label>Data do Cardápio</label>
+              <div className="campo-label-linha">
+                <label htmlFor="data-cardapio">Data do Cardápio</label>
+                <div className="data-atalhos">
+                  <button
+                    type="button"
+                    className={`data-atalho-btn ${data === hojeISO ? 'ativo' : ''}`}
+                    onClick={() => selecionarData(hojeISO)}
+                  >
+                    Hoje
+                  </button>
+                  <button
+                    type="button"
+                    className={`data-atalho-btn ${data === amanhaISO ? 'ativo' : ''}`}
+                    onClick={() => selecionarData(amanhaISO)}
+                  >
+                    Amanhã
+                  </button>
+                </div>
+              </div>
               <input
+                id="data-cardapio"
                 type="date"
                 value={data}
-                onChange={(e) => {
-                  const novaData = e.target.value
-                  setData(novaData)
-                  setModoEdicao(false)
-                  verificarCardapio(novaData)
-                }}
+                onChange={(e) => selecionarData(e.target.value)}
               />
             </div>
 
             <div className="campo">
-              <label>Preço da marmita (R$)</label>
+              <label htmlFor="preco-cardapio">Preço da marmita (R$)</label>
               <input
+                id="preco-cardapio"
                 type="number"
-                step="0.01"
+                step="0.50"
+                min="0.01"
                 placeholder="18.00"
                 value={preco}
                 onChange={(e) => setPreco(e.target.value)}
@@ -263,9 +345,12 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
 
           {/* PROTEÍNAS DO DIA */}
           <div className="categoria-admin">
-            <h3>Proteínas do Dia</h3>
+            <div className="categoria-titulo-linha">
+              <h3>Proteínas do Dia</h3>
+              <span className="categoria-contador">{opcoes.carne.length} selecionada(s)</span>
+            </div>
             <p className="categoria-info">
-              Selecione as opções de carne disponíveis para hoje:
+              Selecione as opções de carne disponíveis para o dia:
             </p>
 
             {/* Chips de proteínas frequentes */}
@@ -277,10 +362,10 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
                     type="button"
                     key={nome}
                     className={`chip-btn ${ativa ? 'chip-btn-ativo' : ''}`}
-                    onClick={() => alternarProteina(nome)}
+                    onClick={() => alternarOpcao('carne', nome)}
                   >
-                    {ativa ? '✓ ' : '+ '}
-                    {nome}
+                    {ativa ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+                    <span>{nome}</span>
                   </button>
                 )
               })}
@@ -290,7 +375,7 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
             <div className="adicionar-opcao">
               <input
                 type="text"
-                placeholder="Adicionar carne"
+                placeholder="Adicionar outra carne"
                 value={novaOpcao.carne}
                 onChange={(e) =>
                   setNovaOpcao({ ...novaOpcao, carne: e.target.value })
@@ -301,8 +386,10 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
                 type="button"
                 className="adicionar-btn"
                 onClick={() => adicionarOpcao('carne')}
+                title="Adicionar proteína"
+                aria-label="Adicionar proteína"
               >
-                +
+                <Plus size={18} aria-hidden="true" />
               </button>
             </div>
 
@@ -311,19 +398,16 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
               <div className="lista-opcoes-extras">
                 {opcoes.carne
                   .filter((c) => !PROTEINAS_SUGERIDAS.includes(c))
-                  .map((opcao, index) => (
-                    <div className="opcao-admin-extra" key={index}>
-                      <span>✓ {opcao}</span>
+                  .map((opcao) => (
+                    <div className="opcao-admin-extra" key={opcao}>
+                      <Check size={13} aria-hidden="true" />
+                      <span>{opcao}</span>
                       <button
                         type="button"
-                        onClick={() =>
-                          setOpcoes({
-                            ...opcoes,
-                            carne: opcoes.carne.filter((item) => item !== opcao)
-                          })
-                        }
+                        onClick={() => alternarOpcao('carne', opcao)}
+                        aria-label={`Remover ${opcao}`}
                       >
-                        ×
+                        <X size={13} aria-hidden="true" />
                       </button>
                     </div>
                   ))}
@@ -335,7 +419,10 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
 
           {/* GUARNIÇÕES DO DIA */}
           <div className="categoria-admin">
-            <h3>Guarnições do Dia</h3>
+            <div className="categoria-titulo-linha">
+              <h3>Guarnições do Dia</h3>
+              <span className="categoria-contador">{opcoes.guarnicao.length} selecionada(s)</span>
+            </div>
             <p className="categoria-info">
               Toque para ativar ou desativar as opções do dia:
             </p>
@@ -348,10 +435,10 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
                     type="button"
                     key={nome}
                     className={`chip-btn ${ativa ? 'chip-btn-ativo' : ''}`}
-                    onClick={() => alternarGuarnicao(nome)}
+                    onClick={() => alternarOpcao('guarnicao', nome)}
                   >
-                    {ativa ? '✓ ' : '+ '}
-                    {nome}
+                    {ativa ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+                    <span>{nome}</span>
                   </button>
                 )
               })}
@@ -371,8 +458,10 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
                 type="button"
                 className="adicionar-btn"
                 onClick={() => adicionarOpcao('guarnicao')}
+                title="Adicionar guarnição"
+                aria-label="Adicionar guarnição"
               >
-                +
+                <Plus size={18} aria-hidden="true" />
               </button>
             </div>
 
@@ -380,19 +469,16 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
               <div className="lista-opcoes-extras">
                 {opcoes.guarnicao
                   .filter((g) => !GUARNICOES_FIXAS.includes(g))
-                  .map((opcao, index) => (
-                    <div className="opcao-admin-extra" key={index}>
-                      <span>✓ {opcao}</span>
+                  .map((opcao) => (
+                    <div className="opcao-admin-extra" key={opcao}>
+                      <Check size={13} aria-hidden="true" />
+                      <span>{opcao}</span>
                       <button
                         type="button"
-                        onClick={() =>
-                          setOpcoes({
-                            ...opcoes,
-                            guarnicao: opcoes.guarnicao.filter((item) => item !== opcao)
-                          })
-                        }
+                        onClick={() => alternarOpcao('guarnicao', opcao)}
+                        aria-label={`Remover ${opcao}`}
                       >
-                        ×
+                        <X size={13} aria-hidden="true" />
                       </button>
                     </div>
                   ))}
@@ -406,7 +492,8 @@ function AdminCardapio({ voltar, pedidos, authToken, logout }) {
             onClick={salvarCardapio}
             disabled={salvando || consultando}
           >
-            {salvando ? 'SALVANDO...' : 'SALVAR E PUBLICAR CARD\u00c1PIO \u2192'}
+            <span>{salvando ? 'SALVANDO...' : 'SALVAR E PUBLICAR CARDÁPIO'}</span>
+            {!salvando && <ArrowRight size={17} aria-hidden="true" />}
           </button>
 
         </section>

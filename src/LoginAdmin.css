@@ -38,7 +38,7 @@
 }
 
 .login-admin-icone {
-  font-size: 32px;
+  color: #6E2636;
   margin: 20px auto 10px auto;
   width: 60px;
   height: 60px;
@@ -124,12 +124,18 @@
   background: none;
   border: none;
   cursor: pointer;
-  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 4px;
   color: #8C7B75;
 }
 
 .login-admin-btn-entrar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   background: #6E2636;
   color: #FFFFFF;
   border: none;
@@ -142,11 +148,15 @@
   margin-top: 6px;
 }
 
-.login-admin-btn-entrar:hover {
+.login-admin-btn-entrar:hover:not(:disabled) {
   background: #541c28;
 }
 
 .login-admin-btn-voltar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   background: none;
   border: none;
   color: #8C7B75;

@@ -64,9 +64,8 @@ function agregarMarmitasPedido(marmitas) {
 
 function App() {
   const [pagina, setPagina] = useState(() => {
-    if (window.location.hash === '#admin' || window.location.hash === '#admin-pedidos') {
-      return 'admin'
-    }
+    if (window.location.hash === '#admin-pedidos') return 'admin-pedidos'
+    if (window.location.hash === '#admin') return 'admin'
     return 'home'
   })
   const [pedido, setPedido] = useState(null)
@@ -141,6 +140,11 @@ function App() {
     return () => window.removeEventListener('hashchange', verificarHash)
   }, [])
 
+  useEffect(() => {
+    const ehAdmin = pagina === 'admin' || pagina === 'admin-pedidos' || pagina === 'pedidos-vivendas' || pagina === 'login-admin'
+    document.title = ehAdmin ? 'El Shadday • Painel Admin' : 'El Shadday Restaurante'
+  }, [pagina])
+
   function fazerLogoutAdmin() {
     if (adminToken) {
       fetch(`${API_URL}/admin/logout`, {
@@ -165,7 +169,7 @@ function App() {
           }}
           onLoginSucesso={(token) => {
             setAdminToken(token)
-            setPagina('admin')
+            setPagina(window.location.hash === '#admin-pedidos' ? 'admin-pedidos' : 'admin')
           }}
         />
       )
@@ -180,7 +184,10 @@ function App() {
           window.location.hash = ''
           setPagina('home')
         }}
-        pedidos={() => setPagina('admin-pedidos')}
+        pedidos={() => {
+          window.location.hash = '#admin-pedidos'
+          setPagina('admin-pedidos')
+        }}
         logout={fazerLogoutAdmin}
       />
     )
@@ -190,7 +197,14 @@ function App() {
     return (
       <PedidosVivendas
         authToken={adminToken}
-        voltar={() => setPagina('admin')}
+        voltar={() => {
+          window.location.hash = '#admin'
+          setPagina('admin')
+        }}
+        irParaSite={() => {
+          window.location.hash = ''
+          setPagina('home')
+        }}
         logout={fazerLogoutAdmin}
       />
     )

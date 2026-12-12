@@ -89,6 +89,13 @@ async function initialize() {
       token TEXT PRIMARY KEY,
       expira_em BIGINT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS configuracoes (
+      chave TEXT PRIMARY KEY,
+      valor TEXT NOT NULL
+    );
+    INSERT INTO configuracoes (chave, valor)
+    VALUES ('loja_aberta', 'true')
+    ON CONFLICT (chave) DO NOTHING;
   `)
 
   const colunasPedidos = [
