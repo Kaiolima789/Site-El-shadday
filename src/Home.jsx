@@ -9,28 +9,6 @@ import {
 import './Home.css'
 import marmitaHero from './assets/marmita-hero.jpg'
 
-// ===== ÍCONES VETORIAIS (SVG OUTLINE) =====
-function IconeMarmita({ size = 24 }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9Z" />
-      <path d="M7 4v3" />
-      <path d="M12 2v5" />
-      <path d="M17 4v3" />
-    </svg>
-  )
-}
-
 // Dados de contato e links diretos
 const TELEFONE = '61 99437-4490'
 const WHATSAPP_LINK = 'https://wa.me/5561994374490'
@@ -144,8 +122,8 @@ function Home({ irParaPedido, pedidosEmAndamento = [], acompanharPedido }) {
                 className="home-opcao"
                 onClick={irParaPedido}
               >
-                <span className="home-opcao-icone">
-                  <IconeMarmita size={24} />
+                <span className="home-opcao-icone home-opcao-foto">
+                  <img src={marmitaHero} alt="" aria-hidden="true" />
                 </span>
 
                 <span className="home-opcao-texto">
